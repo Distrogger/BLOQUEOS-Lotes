@@ -1,18 +1,1221 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dashboard Gerencial - Calidad y Rendimiento Industrial</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/estilos.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard de Lotes Bloqueados</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #16202a;
+      --muted: #5c6b7a;
+      --border: #e1e6ec;
+      --primary: #14466b;
+      --primary-soft: #e8f1f8;
+      --accent: #d96b27;
+      --success: #1e7e5a;
+      --danger: #b83227;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+      --radius: 12px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 1440px;
+      margin: 0 auto;
+    }
+
+    header {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 22px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    header h1 {
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: var(--primary);
+    }
+
+    header p {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      padding: 8px 13px;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn:hover { background: #eef2f6; }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .btn-primary:hover { background: #0f3653; }
+
+    .btn-clear {
+      background: #fff4f2;
+      color: var(--danger);
+      border-color: #f3c6c0;
+    }
+
+    .btn-clear:hover { background: #ffe5e0; }
+
+    .filter-bar {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px 16px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: var(--shadow);
+    }
+
+    .filter-chips {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .chip {
+      background: var(--primary-soft);
+      color: var(--primary);
+      border: 1px solid #c5dced;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .chip:hover { background: #d6e8f5; }
+
+    .status-msg {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    /* KPIs */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .kpi-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+      border-top: 4px solid var(--primary);
+    }
+
+    .kpi-card.accent { border-top-color: var(--accent); }
+    .kpi-card.success { border-top-color: var(--success); }
+    .kpi-card.danger { border-top-color: var(--danger); }
+
+    .kpi-label {
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .kpi-value {
+      font-size: 1.55rem;
+      font-weight: 800;
+      margin: 6px 0 4px;
+      color: var(--text);
+    }
+
+    .kpi-sub {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    /* Charts */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    @media (max-width: 980px) {
+      .charts-grid { grid-template-columns: 1fr; }
+    }
+
+    .chart-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .chart-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .chart-title {
+      font-size: 0.98rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .chart-hint {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .chart-box {
+      position: relative;
+      height: 290px;
+      width: 100%;
+    }
+
+    /* Table Section */
+    .table-section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .table-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .search-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      min-width: 240px;
+      max-width: 460px;
+    }
+
+    .search-box input {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      outline: none;
+    }
+
+    .search-box input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(20, 70, 107, 0.12);
+    }
+
+    .toolbar-right {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    select.ctrl-select {
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      background: #fff;
+      color: var(--text);
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      max-height: 520px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+
+    thead th {
+      position: sticky;
+      top: 0;
+      background: #eef3f8;
+      color: var(--primary);
+      font-weight: 700;
+      text-align: left;
+      padding: 10px 11px;
+      border-bottom: 1px solid #d2dce6;
+      white-space: nowrap;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    thead th:hover { background: #e1eaf3; }
+
+    tbody td {
+      padding: 8px 11px;
+      border-bottom: 1px solid #edf1f5;
+      white-space: nowrap;
+    }
+
+    tbody tr:hover { background: #f7fafc; }
+
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .badge-warn {
+      background: #fff3cd;
+      color: #7a5200;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 0.74rem;
+      font-weight: 600;
+    }
+    .badge-ok {
+      background: #e6f4ea;
+      color: #137333;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 0.74rem;
+      font-weight: 600;
+    }
+
+    .pagination {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-top: 12px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+  </style>
 </head>
-<body class="text-slate-800 bg-slate-100">
-    <div id="app-root"></div>
-    <script type="module" src="js/main.js"></script>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Control y Seguimiento de Lotes Bloqueados</h1>
+        <p id="subtitle">Cargando datos desde BLOQUEOS.csv · Clic en cualquier gráfica para filtrar de forma cruzada</p>
+      </div>
+      <div class="header-actions">
+        <label class="btn" title="Cargar un CSV o XLSX local si pruebas sin servidor">
+          Cargar archivo (.csv / .xlsx)
+          <input type="file" id="fileInput" accept=".csv,.xlsx,.xls" hidden />
+        </label>
+        <button class="btn btn-primary" id="reloadBtn">Recargar BLOQUEOS.csv</button>
+      </div>
+    </header>
+
+    <div class="filter-bar">
+      <div class="filter-chips" id="activeFilters">
+        <span class="status-msg">Sin filtros de gráfica activos (mostrando todo el dataset)</span>
+      </div>
+      <button class="btn btn-clear" id="clearFiltersBtn" style="display:none;">Limpiar filtros</button>
+    </div>
+
+    <!-- KPIs -->
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Lotes Únicos Retenidos</div>
+        <div class="kpi-value" id="kpiLotes">0</div>
+        <div class="kpi-sub" id="kpiLotesSub">Lotes multi-OP / recurrentes: -</div>
+      </div>
+
+      <div class="kpi-card accent">
+        <div class="kpi-label">Peso Total Bloqueado</div>
+        <div class="kpi-value" id="kpiPeso">0.00</div>
+        <div class="kpi-sub" id="kpiPesoSub">% del total general: 100.0%</div>
+      </div>
+
+      <div class="kpi-card success">
+        <div class="kpi-label">Total Masters Retenidos</div>
+        <div class="kpi-value" id="kpiMasters">0</div>
+        <div class="kpi-sub" id="kpiMastersSub">Promedio por master: -</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-label">Cliente Principal (Selección)</div>
+        <div class="kpi-value" id="kpiCliente" style="font-size:1.1rem;">-</div>
+        <div class="kpi-sub" id="kpiClienteSub">Participación en peso: -</div>
+      </div>
+
+      <div class="kpi-card danger">
+        <div class="kpi-label">Antigüedad Promedio (Días)</div>
+        <div class="kpi-value" id="kpiAntiguedad">0</div>
+        <div class="kpi-sub" id="kpiAntiguedadSub">Rango de fechas: -</div>
+      </div>
+    </section>
+
+    <!-- Gráficas -->
+    <section class="charts-grid">
+      <div class="chart-card">
+        <div class="chart-header">
+          <div class="chart-title">Peso Bloqueado y Lotes Únicos por Mes</div>
+          <div class="chart-hint">Clic en un mes para filtrar</div>
+        </div>
+        <div class="chart-box"><canvas id="chartMes"></canvas></div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-header">
+          <div class="chart-title">Top 10 Clientes por Peso Bloqueado</div>
+          <div class="chart-hint">Clic en un cliente para filtrar</div>
+        </div>
+        <div class="chart-box"><canvas id="chartCliente"></canvas></div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-header">
+          <div class="chart-title">Peso Bloqueado por Talla</div>
+          <div class="chart-hint">Clic en una talla para filtrar</div>
+        </div>
+        <div class="chart-box"><canvas id="chartTalla"></canvas></div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-header">
+          <div class="chart-title">Peso Bloqueado por Proceso / Línea</div>
+          <div class="chart-hint">Clic en un proceso para filtrar</div>
+        </div>
+        <div class="chart-box"><canvas id="chartProceso"></canvas></div>
+      </div>
+    </section>
+
+    <!-- Tabla -->
+    <section class="table-section">
+      <div class="table-toolbar">
+        <div class="search-box">
+          <input type="text" id="searchInput" placeholder="Buscar por LOTE, OP, CLIENTE, CONFIG, TALLA o PRODUCTO..." />
+          <button class="btn" id="clearSearchBtn" title="Limpiar búsqueda">×</button>
+        </div>
+        <div class="toolbar-right">
+          <select class="ctrl-select" id="viewModeSelect">
+            <option value="rows">Vista por registro (detalle)</option>
+            <option value="lots">Vista agrupada por lote único</option>
+          </select>
+          <select class="ctrl-select" id="pageSizeSelect">
+            <option value="25">25 filas / pág</option>
+            <option value="50" selected>50 filas / pág</option>
+            <option value="100">100 filas / pág</option>
+            <option value="250">250 filas / pág</option>
+          </select>
+          <button class="btn btn-primary" id="exportCsvBtn">Exportar CSV filtrado</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead id="tableHead"></thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+
+      <div class="pagination">
+        <div id="tableInfo">Mostrando 0 registros</div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <button class="btn" id="prevPageBtn">Anterior</button>
+          <span id="pageIndicator">Pág. 1 / 1</span>
+          <button class="btn" id="nextPageBtn">Siguiente</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    let rawRecords = [];
+    let totalGeneralPeso = 0;
+    let maxDatasetDate = null;
+
+    const filters = {
+      mes: null,
+      cliente: null,
+      talla: null,
+      proceso: null
+    };
+
+    let searchQuery = '';
+    let viewMode = 'rows';
+    let pageSize = 50;
+    let currentPage = 1;
+    let sortCol = 'peso';
+    let sortAsc = false;
+
+    const charts = {};
+
+    const fmtNum = (n, dec = 0) =>
+      Number(n || 0).toLocaleString('en-US', {
+        minimumFractionDigits: dec,
+        maximumFractionDigits: dec
+      });
+
+    const normalizeText = (val, fallback = 'SIN DATO') => {
+      if (val === null || val === undefined) return fallback;
+      const s = String(val).trim();
+      if (!s || s.toLowerCase() === 'nan' || s.toLowerCase() === '(en blanco)') return fallback;
+      return s;
+    };
+
+    const parseDate = (val) => {
+      if (!val) return null;
+      if (val instanceof Date && !isNaN(val)) return val;
+      if (typeof val === 'number') {
+        const d = XLSX.SSF.parse_date_code(val);
+        if (d) return new Date(d.y, d.m - 1, d.d);
+      }
+      const s = String(val).trim();
+      const isoMatch = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (isoMatch) return new Date(+isoMatch[1], +isoMatch[2] - 1, +isoMatch[3]);
+      const dmyMatch = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+      if (dmyMatch) return new Date(+dmyMatch[3], +dmyMatch[2] - 1, +dmyMatch[1]);
+      const parsed = new Date(s);
+      return isNaN(parsed) ? null : parsed;
+    };
+
+    const formatDate = (d) => {
+      if (!d) return '';
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd}`;
+    };
+
+    function cleanPivotMatrix(matrix) {
+      if (!matrix || !matrix.length) return [];
+
+      // Buscar fila de cabecera que contenga LOTE o PESOTOTAL o CLIENTE
+      let headerIdx = -1;
+      for (let i = 0; i < Math.min(matrix.length, 15); i++) {
+        const rowStr = matrix[i].map(c => String(c || '').trim().toUpperCase());
+        if (rowStr.includes('LOTE') || rowStr.includes('SUMA DE PESOTOTAL') || rowStr.includes('PESOTOTAL')) {
+          headerIdx = i;
+          break;
+        }
+      }
+      if (headerIdx === -1) headerIdx = 0;
+
+      const headers = matrix[headerIdx].map((h, idx) => String(h || `COL_${idx}`).trim());
+      const findCol = (...candidates) => {
+        for (const cand of candidates) {
+          const idx = headers.findIndex(h => h.toUpperCase() === cand.toUpperCase());
+          if (idx !== -1) return idx;
+        }
+        return -1;
+      };
+
+      const idxConfig = findCol('CONFIG');
+      const idxCliente = findCol('CLIENTE');
+      const idxOp = findCol('OP');
+      const idxLote = findCol('LOTE');
+      const idxTalla = findCol('TALLA');
+      const idxProceso = findCol('PROCESO');
+      const idxProducto = findCol('PRODUCTO');
+      const idxMotivo = findCol('MOTIVO_BLOQUEO', 'MOTIVO BLOQUEO');
+      const idxObs = findCol('OBSERVACION_BLOQUEO', 'OBSERVACION BLOQUEO');
+      const idxFecha = findCol('FECHA_PRODUCCION_ALTA', 'FECHA PRODUCCION ALTA', 'FECHA');
+      const idxMaster = findCol('CUENTA DE MASTER', 'MASTER', 'MASTERS');
+      const idxPeso = findCol('SUMA DE PESOTOTAL', 'PESOTOTAL', 'PESO TOTAL', 'PESO');
+
+      let lastConfig = '';
+      let lastCliente = '';
+      let lastOp = '';
+      let lastTalla = '';
+      let lastProceso = '';
+      let lastProducto = '';
+
+      const records = [];
+      let maxDt = null;
+
+      for (let r = headerIdx + 1; r < matrix.length; r++) {
+        const row = matrix[r];
+        if (!row || row.every(c => c === null || c === undefined || String(c).trim() === '')) continue;
+
+        const firstCell = String(row[0] || '').trim().toLowerCase();
+        if (firstCell.startsWith('total general') || firstCell === 'total') continue;
+
+        const pesoRaw = idxPeso >= 0 ? Number(String(row[idxPeso] ?? '').replace(/,/g, '')) : NaN;
+        const masterRaw = idxMaster >= 0 ? Number(String(row[idxMaster] ?? '').replace(/,/g, '')) : NaN;
+        const dt = idxFecha >= 0 ? parseDate(row[idxFecha]) : null;
+
+        if (isNaN(pesoRaw) && isNaN(masterRaw) && !dt) continue;
+
+        if (idxConfig >= 0 && String(row[idxConfig] || '').trim() !== '') lastConfig = String(row[idxConfig]).trim();
+        if (idxCliente >= 0 && String(row[idxCliente] || '').trim() !== '') lastCliente = String(row[idxCliente]).trim();
+        if (idxOp >= 0 && String(row[idxOp] || '').trim() !== '') lastOp = String(row[idxOp]).trim();
+
+        let tallaVal = idxTalla >= 0 ? String(row[idxTalla] || '').trim() : '';
+        let procesoVal = idxProceso >= 0 ? String(row[idxProceso] || '').trim() : '';
+        let productoVal = idxProducto >= 0 ? String(row[idxProducto] || '').trim() : '';
+
+        if (tallaVal && tallaVal.toLowerCase() !== '(en blanco)') lastTalla = tallaVal;
+        if (procesoVal && procesoVal.toLowerCase() !== '(en blanco)') lastProceso = procesoVal;
+        if (productoVal && productoVal.toLowerCase() !== '(en blanco)') lastProducto = productoVal;
+
+        const loteRaw = idxLote >= 0 ? String(row[idxLote] || '').trim() : '';
+        const loteClean = (!loteRaw || loteRaw.toLowerCase() === 'nan' || loteRaw.toLowerCase() === '(en blanco)')
+          ? 'SIN LOTE'
+          : loteRaw;
+
+        let tallaNorm = normalizeText(tallaVal || lastTalla, 'SIN TALLA');
+        if (tallaNorm.toUpperCase() === 'PEUQEÑO') tallaNorm = 'PEQUEÑO';
+
+        let procesoNorm = normalizeText(procesoVal || lastProceso, 'SIN PROCESO').toUpperCase();
+        if (procesoNorm === 'HOSO ENTERO') procesoNorm = 'ENTERO HOSO';
+
+        const clienteNorm = normalizeText(lastCliente, 'SIN CLIENTE');
+        const configNorm = normalizeText(lastConfig, 'SIN CONFIG');
+        const opNorm = normalizeText(lastOp, 'SIN OP');
+        const productoNorm = normalizeText(productoVal || lastProducto, 'SIN PRODUCTO');
+        const motivoNorm = idxMotivo >= 0 ? normalizeText(row[idxMotivo], '') : '';
+        const obsNorm = idxObs >= 0 ? normalizeText(row[idxObs], '') : '';
+
+        const peso = isNaN(pesoRaw) ? 0 : pesoRaw;
+        const masters = isNaN(masterRaw) ? 0 : masterRaw;
+        const mesKey = dt ? `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}` : 'SIN FECHA';
+
+        if (dt && (!maxDt || dt > maxDt)) maxDt = dt;
+
+        records.push({
+          config: configNorm,
+          cliente: clienteNorm,
+          op: opNorm,
+          lote: loteClean,
+          hasLote: loteClean !== 'SIN LOTE',
+          talla: tallaNorm,
+          proceso: procesoNorm,
+          producto: productoNorm,
+          motivo: motivoNorm,
+          observacion: obsNorm,
+          fecha: dt,
+          fechaStr: dt ? formatDate(dt) : '',
+          mes: mesKey,
+          masters,
+          peso
+        });
+      }
+
+      maxDatasetDate = maxDt || new Date();
+      totalGeneralPeso = records.reduce((acc, r) => acc + r.peso, 0);
+
+      for (const rec of records) {
+        if (rec.fecha) {
+          const diffMs = maxDatasetDate.getTime() - rec.fecha.getTime();
+          rec.diasRetenido = Math.max(0, Math.round(diffMs / (1000 * 60 * 60 * 24)));
+        } else {
+          rec.diasRetenido = 0;
+        }
+      }
+
+      return records;
+    }
+
+    function getFilteredRecords(ignoreDimension = null) {
+      return rawRecords.filter(r => {
+        if (ignoreDimension !== 'mes' && filters.mes && r.mes !== filters.mes) return false;
+        if (ignoreDimension !== 'cliente' && filters.cliente && r.cliente !== filters.cliente) return false;
+        if (ignoreDimension !== 'talla' && filters.talla && r.talla !== filters.talla) return false;
+        if (ignoreDimension !== 'proceso' && filters.proceso && r.proceso !== filters.proceso) return false;
+
+        if (searchQuery) {
+          const q = searchQuery.toLowerCase();
+          const match =
+            r.lote.toLowerCase().includes(q) ||
+            r.op.toLowerCase().includes(q) ||
+            r.cliente.toLowerCase().includes(q) ||
+            r.config.toLowerCase().includes(q) ||
+            r.talla.toLowerCase().includes(q) ||
+            r.proceso.toLowerCase().includes(q) ||
+            r.producto.toLowerCase().includes(q);
+          if (!match) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderFilterChips() {
+      const container = document.getElementById('activeFilters');
+      const clearBtn = document.getElementById('clearFiltersBtn');
+      const activeEntries = Object.entries(filters).filter(([, v]) => v !== null);
+
+      if (!activeEntries.length) {
+        container.innerHTML = '<span class="status-msg">Sin filtros de gráfica activos (mostrando todo el dataset)</span>';
+        clearBtn.style.display = 'none';
+        return;
+      }
+
+      clearBtn.style.display = 'inline-flex';
+      container.innerHTML = '';
+      activeEntries.forEach(([key, val]) => {
+        const chip = document.createElement('span');
+        chip.className = 'chip';
+        chip.textContent = `${key.toUpperCase()}: ${val} ×`;
+        chip.onclick = () => {
+          filters[key] = null;
+          currentPage = 1;
+          updateDashboard();
+        };
+        container.appendChild(chip);
+      });
+    }
+
+    function renderKPIs(data) {
+      const uniqueLotsSet = new Set();
+      const loteOpMap = new Map();
+      let totalPeso = 0;
+      let totalMasters = 0;
+      let sumDias = 0;
+      let countDias = 0;
+      let minDt = null;
+      let maxDt = null;
+      const pesoByCliente = new Map();
+
+      for (const r of data) {
+        totalPeso += r.peso;
+        totalMasters += r.masters;
+        if (r.fecha) {
+          sumDias += r.diasRetenido;
+          countDias++;
+          if (!minDt || r.fecha < minDt) minDt = r.fecha;
+          if (!maxDt || r.fecha > maxDt) maxDt = r.fecha;
+        }
+        if (r.hasLote) {
+          uniqueLotsSet.add(r.lote);
+          if (!loteOpMap.has(r.lote)) loteOpMap.set(r.lote, new Set());
+          loteOpMap.get(r.lote).add(r.op);
+        }
+        pesoByCliente.set(r.cliente, (pesoByCliente.get(r.cliente) || 0) + r.peso);
+      }
+
+      let multiOpCount = 0;
+      for (const ops of loteOpMap.values()) {
+        if (ops.size > 1) multiOpCount++;
+      }
+      const multiOpPct = uniqueLotsSet.size ? ((multiOpCount / uniqueLotsSet.size) * 100).toFixed(1) : '0.0';
+      const pctTotal = totalGeneralPeso > 0 ? ((totalPeso / totalGeneralPeso) * 100).toFixed(1) : '0.0';
+      const promMaster = totalMasters > 0 ? (totalPeso / totalMasters).toFixed(2) : '0.00';
+      const promDias = countDias > 0 ? Math.round(sumDias / countDias) : 0;
+
+      let topCliente = '-';
+      let topClientePeso = 0;
+      for (const [cli, p] of pesoByCliente.entries()) {
+        if (p > topClientePeso) {
+          topClientePeso = p;
+          topCliente = cli;
+        }
+      }
+      const topClientePct = totalPeso > 0 ? ((topClientePeso / totalPeso) * 100).toFixed(1) : '0.0';
+
+      document.getElementById('kpiLotes').textContent = fmtNum(uniqueLotsSet.size);
+      document.getElementById('kpiLotesSub').textContent = `Lotes multi-OP: ${fmtNum(multiOpCount)} (${multiOpPct}%)`;
+
+      document.getElementById('kpiPeso').textContent = fmtNum(totalPeso, 2);
+      document.getElementById('kpiPesoSub').textContent = `% del total general: ${pctTotal}%`;
+
+      document.getElementById('kpiMasters').textContent = fmtNum(totalMasters);
+      document.getElementById('kpiMastersSub').textContent = `Peso prom. / master: ${promMaster}`;
+
+      document.getElementById('kpiCliente').textContent = topCliente;
+      document.getElementById('kpiClienteSub').textContent = `Participación: ${topClientePct}% (${fmtNum(topClientePeso, 0)})`;
+
+      document.getElementById('kpiAntiguedad').textContent = fmtNum(promDias);
+      document.getElementById('kpiAntiguedadSub').textContent =
+        minDt && maxDt ? `${formatDate(minDt)} a ${formatDate(maxDt)}` : 'Sin fechas válidas';
+    }
+
+    function toggleFilter(dim, value) {
+      filters[dim] = filters[dim] === value ? null : value;
+      currentPage = 1;
+      updateDashboard();
+    }
+
+    function buildOrUpdateChart(id, config) {
+      const ctx = document.getElementById(id).getContext('2d');
+      if (charts[id]) {
+        charts[id].destroy();
+      }
+      charts[id] = new Chart(ctx, config);
+    }
+
+    function renderCharts() {
+      // 1. Mes
+      const dataMes = getFilteredRecords('mes');
+      const mesMap = new Map();
+      for (const r of dataMes) {
+        if (r.mes === 'SIN FECHA') continue;
+        if (!mesMap.has(r.mes)) mesMap.set(r.mes, { peso: 0, lots: new Set() });
+        const item = mesMap.get(r.mes);
+        item.peso += r.peso;
+        if (r.hasLote) item.lots.add(r.lote);
+      }
+      const sortedMes = Array.from(mesMap.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+      const mesLabels = sortedMes.map(x => x[0]);
+      const mesPesos = sortedMes.map(x => x[1].peso);
+      const mesLots = sortedMes.map(x => x[1].lots.size);
+
+      buildOrUpdateChart('chartMes', {
+        type: 'bar',
+        data: {
+          labels: mesLabels,
+          datasets: [
+            {
+              label: 'Peso Bloqueado',
+              data: mesPesos,
+              backgroundColor: mesLabels.map(l => (!filters.mes || filters.mes === l) ? '#14466b' : '#b7cad9'),
+              borderRadius: 4,
+              yAxisID: 'y'
+            },
+            {
+              label: 'Lotes Únicos',
+              data: mesLots,
+              type: 'line',
+              borderColor: '#d96b27',
+              backgroundColor: '#d96b27',
+              tension: 0.25,
+              yAxisID: 'y1'
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          onClick: (_, elements) => {
+            if (elements.length) toggleFilter('mes', mesLabels[elements[0].index]);
+          },
+          scales: {
+            y: { beginAtZero: true, position: 'left' },
+            y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false } }
+          }
+        }
+      });
+
+      // 2. Top 10 Clientes
+      const dataCli = getFilteredRecords('cliente');
+      const cliMap = new Map();
+      for (const r of dataCli) {
+        cliMap.set(r.cliente, (cliMap.get(r.cliente) || 0) + r.peso);
+      }
+      const topCli = Array.from(cliMap.entries()).sort((a, b) => b[1] - a[1]).slice(0, 10);
+      const cliLabels = topCli.map(x => x[0]);
+      const cliVals = topCli.map(x => x[1]);
+
+      buildOrUpdateChart('chartCliente', {
+        type: 'bar',
+        data: {
+          labels: cliLabels,
+          datasets: [{
+            label: 'Peso Bloqueado',
+            data: cliVals,
+            backgroundColor: cliLabels.map(l => (!filters.cliente || filters.cliente === l) ? '#2b7bba' : '#c3d9ea'),
+            borderRadius: 4
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          onClick: (_, elements) => {
+            if (elements.length) toggleFilter('cliente', cliLabels[elements[0].index]);
+          }
+        }
+      });
+
+      // 3. Talla
+      const dataTalla = getFilteredRecords('talla');
+      const tallaMap = new Map();
+      for (const r of dataTalla) {
+        tallaMap.set(r.talla, (tallaMap.get(r.talla) || 0) + r.peso);
+      }
+      const topTalla = Array.from(tallaMap.entries()).sort((a, b) => b[1] - a[1]).slice(0, 10);
+      const tallaLabels = topTalla.map(x => x[0]);
+      const tallaVals = topTalla.map(x => x[1]);
+
+      buildOrUpdateChart('chartTalla', {
+        type: 'bar',
+        data: {
+          labels: tallaLabels,
+          datasets: [{
+            label: 'Peso Bloqueado',
+            data: tallaVals,
+            backgroundColor: tallaLabels.map(l => (!filters.talla || filters.talla === l) ? '#1e7e5a' : '#bfe0d3'),
+            borderRadius: 4
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          onClick: (_, elements) => {
+            if (elements.length) toggleFilter('talla', tallaLabels[elements[0].index]);
+          }
+        }
+      });
+
+      // 4. Proceso
+      const dataProc = getFilteredRecords('proceso');
+      const procMap = new Map();
+      for (const r of dataProc) {
+        procMap.set(r.proceso, (procMap.get(r.proceso) || 0) + r.peso);
+      }
+      const topProc = Array.from(procMap.entries()).sort((a, b) => b[1] - a[1]);
+      const procLabels = topProc.map(x => x[0]);
+      const procVals = topProc.map(x => x[1]);
+
+      buildOrUpdateChart('chartProceso', {
+        type: 'doughnut',
+        data: {
+          labels: procLabels,
+          datasets: [{
+            data: procVals,
+            backgroundColor: ['#14466b', '#d96b27', '#1e7e5a', '#6c5ce7', '#00a8cc']
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          onClick: (_, elements) => {
+            if (elements.length) toggleFilter('proceso', procLabels[elements[0].index]);
+          }
+        }
+      });
+    }
+
+    function getTableRows(filteredData) {
+      if (viewMode === 'rows') {
+        return [...filteredData];
+      }
+
+      // Vista agrupada por lote único
+      const grouped = new Map();
+      for (const r of filteredData) {
+        if (!grouped.has(r.lote)) {
+          grouped.set(r.lote, {
+            lote: r.lote,
+            ops: new Set(),
+            clientes: new Set(),
+            tallas: new Set(),
+            procesos: new Set(),
+            producto: r.producto,
+            fechaStr: r.fechaStr,
+            masters: 0,
+            peso: 0,
+            diasRetenido: r.diasRetenido,
+            registros: 0
+          });
+        }
+        const g = grouped.get(r.lote);
+        g.ops.add(r.op);
+        g.clientes.add(r.cliente);
+        g.tallas.add(r.talla);
+        g.procesos.add(r.proceso);
+        g.masters += r.masters;
+        g.peso += r.peso;
+        g.registros += 1;
+        if (r.fechaStr && (!g.fechaStr || r.fechaStr > g.fechaStr)) g.fechaStr = r.fechaStr;
+        if (r.diasRetenido > g.diasRetenido) g.diasRetenido = r.diasRetenido;
+      }
+
+      return Array.from(grouped.values()).map(g => ({
+        lote: g.lote,
+        op: Array.from(g.ops).join(', '),
+        cliente: Array.from(g.clientes).join(', '),
+        talla: Array.from(g.tallas).join(', '),
+        proceso: Array.from(g.procesos).join(', '),
+        producto: g.producto,
+        fechaStr: g.fechaStr,
+        masters: g.masters,
+        peso: g.peso,
+        diasRetenido: g.diasRetenido,
+        registros: g.registros
+      }));
+    }
+
+    function renderTable(filteredData) {
+      const rows = getTableRows(filteredData);
+      rows.sort((a, b) => {
+        const va = a[sortCol];
+        const vb = b[sortCol];
+        if (typeof va === 'number' && typeof vb === 'number') {
+          return sortAsc ? va - vb : vb - va;
+        }
+        return sortAsc
+          ? String(va || '').localeCompare(String(vb || ''))
+          : String(vb || '').localeCompare(String(va || ''));
+      });
+
+      const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
+      if (currentPage > totalPages) currentPage = totalPages;
+      const start = (currentPage - 1) * pageSize;
+      const pageRows = rows.slice(start, start + pageSize);
+
+      const thead = document.getElementById('tableHead');
+      const tbody = document.getElementById('tableBody');
+
+      if (viewMode === 'rows') {
+        const cols = [
+          { key: 'lote', label: 'LOTE' },
+          { key: 'op', label: 'OP' },
+          { key: 'cliente', label: 'CLIENTE' },
+          { key: 'config', label: 'CONFIG' },
+          { key: 'talla', label: 'TALLA' },
+          { key: 'proceso', label: 'PROCESO' },
+          { key: 'producto', label: 'PRODUCTO' },
+          { key: 'fechaStr', label: 'FECHA ALTA' },
+          { key: 'masters', label: 'MASTERS', num: true },
+          { key: 'peso', label: 'PESO TOTAL', num: true },
+          { key: 'diasRetenido', label: 'DÍAS', num: true }
+        ];
+
+        thead.innerHTML = '<tr>' + cols.map(c =>
+          `<th data-col="${c.key}" class="${c.num ? 'num' : ''}">${c.label} ${sortCol === c.key ? (sortAsc ? '▲' : '▼') : ''}</th>`
+        ).join('') + '</tr>';
+
+        tbody.innerHTML = pageRows.map(r => `
+          <tr>
+            <td>${r.lote === 'SIN LOTE' ? '<span class="badge-warn">SIN LOTE</span>' : `<strong>${r.lote}</strong>`}</td>
+            <td>${r.op}</td>
+            <td>${r.cliente}</td>
+            <td>${r.config}</td>
+            <td>${r.talla}</td>
+            <td>${r.proceso}</td>
+            <td title="${r.producto}">${r.producto.length > 52 ? r.producto.slice(0, 52) + '…' : r.producto}</td>
+            <td>${r.fechaStr}</td>
+            <td class="num">${fmtNum(r.masters)}</td>
+            <td class="num"><strong>${fmtNum(r.peso, 2)}</strong></td>
+            <td class="num">${fmtNum(r.diasRetenido)}</td>
+          </tr>
+        `).join('');
+      } else {
+        const cols = [
+          { key: 'lote', label: 'LOTE' },
+          { key: 'op', label: 'OPS ASOCIADAS' },
+          { key: 'cliente', label: 'CLIENTES' },
+          { key: 'talla', label: 'TALLA' },
+          { key: 'proceso', label: 'PROCESO' },
+          { key: 'registros', label: 'LÍNEAS', num: true },
+          { key: 'masters', label: 'MASTERS', num: true },
+          { key: 'peso', label: 'PESO ACUMULADO', num: true },
+          { key: 'diasRetenido', label: 'MÁX. DÍAS', num: true }
+        ];
+
+        thead.innerHTML = '<tr>' + cols.map(c =>
+          `<th data-col="${c.key}" class="${c.num ? 'num' : ''}">${c.label} ${sortCol === c.key ? (sortAsc ? '▲' : '▼') : ''}</th>`
+        ).join('') + '</tr>';
+
+        tbody.innerHTML = pageRows.map(r => `
+          <tr>
+            <td>${r.lote === 'SIN LOTE' ? '<span class="badge-warn">SIN LOTE</span>' : `<strong>${r.lote}</strong>`}</td>
+            <td>${r.op}</td>
+            <td>${r.cliente}</td>
+            <td>${r.talla}</td>
+            <td>${r.proceso}</td>
+            <td class="num"><span class="badge-ok">${r.registros}</span></td>
+            <td class="num">${fmtNum(r.masters)}</td>
+            <td class="num"><strong>${fmtNum(r.peso, 2)}</strong></td>
+            <td class="num">${fmtNum(r.diasRetenido)}</td>
+          </tr>
+        `).join('');
+      }
+
+      thead.querySelectorAll('th[data-col]').forEach(th => {
+        th.onclick = () => {
+          const col = th.getAttribute('data-col');
+          if (sortCol === col) sortAsc = !sortAsc;
+          else { sortCol = col; sortAsc = false; }
+          renderTable(filteredData);
+        };
+      });
+
+      document.getElementById('tableInfo').textContent =
+        `Mostrando ${rows.length ? start + 1 : 0}–${Math.min(start + pageSize, rows.length)} de ${fmtNum(rows.length)} resultados (${fmtNum(filteredData.length)} registros filtrados)`;
+      document.getElementById('pageIndicator').textContent = `Pág. ${currentPage} / ${totalPages}`;
+      document.getElementById('prevPageBtn').disabled = currentPage <= 1;
+      document.getElementById('nextPageBtn').disabled = currentPage >= totalPages;
+    }
+
+    function updateDashboard() {
+      renderFilterChips();
+      const filtered = getFilteredRecords();
+      renderKPIs(filtered);
+      renderCharts();
+      renderTable(filtered);
+    }
+
+    function loadCsvFromUrl(url = 'BLOQUEOS.csv') {
+      document.getElementById('subtitle').textContent = `Cargando ${url}...`;
+      Papa.parse(url, {
+        download: true,
+        skipEmptyLines: false,
+        complete: (res) => {
+          rawRecords = cleanPivotMatrix(res.data);
+          document.getElementById('subtitle').textContent =
+            `Fuente: ${url} · ${fmtNum(rawRecords.length)} registros limpios · Corte: ${formatDate(maxDatasetDate)}`;
+          currentPage = 1;
+          updateDashboard();
+        },
+        error: () => {
+          document.getElementById('subtitle').textContent =
+            `No se pudo cargar ${url} automáticamente. Usa "Cargar archivo (.csv / .xlsx)" si estás abriendo el HTML en local.`;
+        }
+      });
+    }
+
+    function handleLocalFile(file) {
+      if (!file) return;
+      const ext = file.name.split('.').pop().toLowerCase();
+      if (ext === 'csv') {
+        Papa.parse(file, {
+          skipEmptyLines: false,
+          complete: (res) => {
+            rawRecords = cleanPivotMatrix(res.data);
+            document.getElementById('subtitle').textContent =
+              `Archivo local: ${file.name} · ${fmtNum(rawRecords.length)} registros limpios`;
+            currentPage = 1;
+            updateDashboard();
+          }
+        });
+      } else {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const data = new Uint8Array(e.target.result);
+          const wb = XLSX.read(data, { type: 'array' });
+          const firstSheet = wb.Sheets[wb.SheetNames[0]];
+          const matrix = XLSX.utils.sheet_to_json(firstSheet, { header: 1, raw: true });
+          rawRecords = cleanPivotMatrix(matrix);
+          document.getElementById('subtitle').textContent =
+            `Archivo Excel: ${file.name} · ${fmtNum(rawRecords.length)} registros limpios`;
+          currentPage = 1;
+          updateDashboard();
+        };
+        reader.readAsArrayBuffer(file);
+      }
+    }
+
+    function exportFilteredCsv() {
+      const filtered = getFilteredRecords();
+      const rows = getTableRows(filtered);
+      const csv = Papa.unparse(rows);
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `lotes_bloqueados_filtrado_${formatDate(new Date())}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // Eventos UI
+    document.getElementById('reloadBtn').onclick = () => loadCsvFromUrl('BLOQUEOS.csv');
+    document.getElementById('fileInput').onchange = (e) => handleLocalFile(e.target.files[0]);
+    document.getElementById('clearFiltersBtn').onclick = () => {
+      filters.mes = null;
+      filters.cliente = null;
+      filters.talla = null;
+      filters.proceso = null;
+      currentPage = 1;
+      updateDashboard();
+    };
+    document.getElementById('searchInput').oninput = (e) => {
+      searchQuery = e.target.value.trim();
+      currentPage = 1;
+      updateDashboard();
+    };
+    document.getElementById('clearSearchBtn').onclick = () => {
+      document.getElementById('searchInput').value = '';
+      searchQuery = '';
+      currentPage = 1;
+      updateDashboard();
+    };
+    document.getElementById('viewModeSelect').onchange = (e) => {
+      viewMode = e.target.value;
+      sortCol = 'peso';
+      sortAsc = false;
+      currentPage = 1;
+      renderTable(getFilteredRecords());
+    };
+    document.getElementById('pageSizeSelect').onchange = (e) => {
+      pageSize = Number(e.target.value);
+      currentPage = 1;
+      renderTable(getFilteredRecords());
+    };
+    document.getElementById('prevPageBtn').onclick = () => {
+      if (currentPage > 1) {
+        currentPage--;
+        renderTable(getFilteredRecords());
+      }
+    };
+    document.getElementById('nextPageBtn').onclick = () => {
+      currentPage++;
+      renderTable(getFilteredRecords());
+    };
+    document.getElementById('exportCsvBtn').onclick = exportFilteredCsv;
+
+    // Inicio
+    loadCsvFromUrl('BLOQUEOS.csv');
+  </script>
 </body>
 </html>
